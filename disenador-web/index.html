@@ -1363,7 +1363,7 @@ function props(syncLayers=true){if(syncLayers)syncLayersFromSelection();P.innerH
    }
   }
   partColorUI(e);if(e.cfg)cfgUI(e);
-  btn('Duplicar',()=>{const c=JSON.parse(JSON.stringify(e));c.id=nid();delete c.rel;delete c.supportTop;c.x+=20;c.y+=20;S.i.push(c);sel={k:'i',id:c.id}});btn(e.lk?'Desbloquear':'Bloquear',()=>e.lk=!e.lk);btn(e.hid?'Mostrar':'Ocultar',()=>e.hid=!e.hid);btn('Copiar',()=>{copyPlanSelection();props()},false);if(clip)btn('Pegar',pastePlanSelection,false);btn('Eliminar',()=>{detachChildren(e);detachChild(e);S.i=S.i.filter(i=>i!=e);sel=null})}}
+  btn('Duplicar',()=>{const c=JSON.parse(JSON.stringify(e));c.id=nid();delete c.rel;delete c.supportTop;c.x+=20;c.y+=20;S.i.push(normalizeItemMaterials(c));sel={k:'i',id:c.id}});btn(e.lk?'Desbloquear':'Bloquear',()=>e.lk=!e.lk);btn(e.hid?'Mostrar':'Ocultar',()=>e.hid=!e.hid);btn('Copiar',()=>{copyPlanSelection();props()},false);if(clip)btn('Pegar',pastePlanSelection,false);btn('Eliminar',()=>{detachChildren(e);detachChild(e);S.i=S.i.filter(i=>i!=e);sel=null})}}
 /* ===== 2D ===== */
 const c2=$('#c2'),x2=c2.getContext('2d'),W2=(px,py)=>[(px-ox)/k,(py-oy)/k];
 const planGpuStage=$('#planGpuStage');
@@ -1928,7 +1928,7 @@ function pastePlanSelection(){
   delete i.supportTop;
  }
  for(const o of openings)o.w=remap.get(o.w)??o.w;
- S.w.push(...walls);S.i.push(...items);S.o.push(...openings);
+ S.w.push(...walls);S.i.push(...items.map(normalizeItemMaterials));S.o.push(...openings);
  if(zones.length)(S.rv||=[]).push(...zones.map(z=>({...z,id:nid(),w:remap.get(z.w)})));
  for(const i of items)updateSupportTop(i);
  selectPlanItems(ids);commit();
@@ -2042,7 +2042,7 @@ c2.onmousedown=e=>{const r=c2.getBoundingClientRect(),[wx,wy]=W2(e.clientX-r.lef
   S.o.push(o);sel={k:'o',id:o.id};commit();hint();
   return;
  }
- if(tool=='place'&&place){ghostCalc(wx,wy);if(ghost.ok){const o=JSON.parse(JSON.stringify(ghost));o.id=nid();delete o.ok;o.r=Math.round(o.r*100)/100;o.op=[];S.i.push(o);if(o.rel){const p=S.i.find(x=>x.id==o.rel.parentId);if(p)updateSupportTop(p)}sel={k:'i',id:o.id};ghost=null;tool='sel';drawTools();hint();commit()}return}
+ if(tool=='place'&&place){ghostCalc(wx,wy);if(ghost.ok){const o=JSON.parse(JSON.stringify(ghost));o.id=nid();delete o.ok;o.r=Math.round(o.r*100)/100;o.op=[];S.i.push(normalizeItemMaterials(o));if(o.rel){const p=S.i.find(x=>x.id==o.rel.parentId);if(p)updateSupportTop(p)}sel={k:'i',id:o.id};ghost=null;tool='sel';drawTools();hint();commit()}return}
  // seleccionar
  const item=planFurnitureAt(wx,wy,!!e.touch);
  let hit=item?{k:'i',id:item.id,o:item}:planWallAt(wx,wy);
@@ -2832,7 +2832,12 @@ function B(g,w,h,d,x,y,z,mt,edgeRadius){const m=new T.Mesh(boxGeo(w,h,d,edgeRadi
 /*ROOMS_START*/
 /* ===== Esquema v2 · habitaciones · techos · muros ocultos ===== */
 const ROOMCATS=['Cocina','Salón','Sala de estar','Comedor','Dormitorio principal','Dormitorio individual','Baño','Aseo','Lavadero','Vestidor','Pasillo','Recibidor','Despacho','Garaje','Trastero'];
-function migrate(o){if(!o)return o;o.w=o.w||[];o.o=o.o||[];o.i=o.i||[];o.cm=o.cm||[];o.i.forEach(it=>{if(it.rel&&(!Number.isFinite(+it.rel.parentId)||!o.i.some(p=>p.id==it.rel.parentId)))delete it.rel});o.fl=o.fl||{m:'madera',sz:60,j:.3,jc:'#555',r:0,img:null};o.ms=o.ms||[];if(o.showMeasures==null)o.showMeasures=true;o.ms.forEach(m=>{if(m.visible==null)m.visible=true});o.rooms=o.rooms||[];o.rid=o.rid||1;o.w.forEach(w=>{if(w.hid==null)w.hid=false;if(w.tr==null)w.tr=false});o.rooms.forEach(r=>{r.ceil=r.ceil||{on:true,h:250};if(r.nameAuto==null)r.nameAuto=true});o.v=2;return o}
+function migrate(o){if(!o)return o;o.w=o.w||[];o.o=o.o||[];o.i=o.i||[];o.cm=o.cm||[];o.i.forEach(it=>{if(it.rel&&(!Number.isFinite(+it.rel.parentId)||!o.i.some(p=>p.id==it.rel.parentId)))delete it.rel});o.fl=o.fl||{m:'madera',sz:60,j:.3,jc:'#555',r:0,img:null};o.ms=o.ms||[];if(o.showMeasures==null)o.showMeasures=true;o.ms.forEach(m=>{if(m.visible==null)m.visible=true});o.rooms=o.rooms||[];o.rid=o.rid||1;o.w.forEach(w=>{if(w.hid==null)w.hid=false;if(w.tr==null)w.tr=false});o.rooms.forEach(r=>{r.ceil=r.ceil||{on:true,h:250};if(r.nameAuto==null)r.nameAuto=true});o.i.forEach(normalizeItemMaterials);o.v=2;return o}
+// Acabado de un electrodoméstico: la regla del panel de propiedades (appUI). Se aplica también al abrir el proyecto y
+// al crear, duplicar, pegar o importar objetos, para que seleccionar un electrodoméstico no cambie S (R1.4). Conserva
+// cualquier material ya elegido.
+function normalizeApplianceMaterial(cfg){return cfg.mat=cfg.mat||{g:cfg.fin||'acero'}}
+function normalizeItemMaterials(it){if(it?.t==='app'&&it.cfg)normalizeApplianceMaterial(it.cfg);return it}
 const area2=p=>{let a=0;for(let i=0;i<p.length;i++){const q=p[(i+1)%p.length];a+=p[i][0]*q[1]-q[0]*p[i][1]}return a/2};
 const inPoly=(x,y,p)=>{let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){if((p[i][1]>y)!=(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])c=!c}return c};
 function offsetPoly(P,ds,sg){const n=P.length,ls=[];for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,nx=(sg>0?-dy:dy)/l,ny=(sg>0?dx:-dx)/l;ls.push({p:[a[0]+nx*ds[i],a[1]+ny*ds[i]],d:[dx,dy]})}
@@ -6973,6 +6978,17 @@ function scene3dState(){
  return JSON.stringify(S,scene3dEquivalentEmpty)+'|'+[$('#sq').value,showCeil,rvCeil,RVo,interiorEvening,previousInteriorSun!==null,Object.keys(MODS).length,matchMedia('(pointer:coarse)').matches].join('|');
 }
 function scene3dCurrent(){return !!r3&&scene3dBuiltState!==null&&scene3dBuiltState===scene3dState()}
+// Abrir o cerrar puertas, cajones, mamparas y demás piezas animadas solo cambia it.op, y el bucle del editor ya
+// anima ese cambio sobre la escena actual (stepMV). Si la escena estaba al día justo antes, se vuelve a dar por
+// al día; si ya había otro cambio pendiente, sigue desactualizada y la próxima selección reconstruirá como siempre.
+// Fuera de la vista 3D no se anima nada, así que ahí tampoco se sincroniza.
+function applyLiveMotion(change){
+ const current=mode==='3d'&&scene3dCurrent();
+ change();
+ if(current)scene3dBuiltState=scene3dState();
+ keepRendering();
+}
+const toggleMotionLive=motion=>applyLiveMotion(()=>toggleMotion(motion));
 // Retira y libera los recuadros de selección (geometría y material propios de cada BoxHelper) y crea los actuales.
 function updateSelectionOverlays(){
  for(const node of root.children.slice())if(node.userData.selectionOverlay){root.remove(node);node.geometry?.dispose();node.material?.dispose()}
@@ -7245,7 +7261,7 @@ let lastWalkPick=-Infinity;
 const walkInteract=$('#walkInteract');
 function activateWalkAction(){
  const action=walkAction();
- if(action?.motion){toggleMotion(action.motion);commitQ();draw()}
+ if(action?.motion){toggleMotionLive(action.motion);commitQ();draw()}
  else if(action?.item){action.item.lightOn=!fixtureIsOn(action.item);commitFixtureLight(action.item)}
 }
 walkInteract.onclick=()=>{if(walk)activateWalkAction()};
@@ -7468,12 +7484,12 @@ r3?.domElement.addEventListener('pointerup',e=>{viewPointers.delete(e.pointerId)
  if(rm&&!it&&!mv&&!wl){sel={k:'rooms',id:rm};selPart=null;refreshSelection();return}
  if(opening!=null){
   sel={k:'o',id:opening};selPart=null;
-  if(mv){toggleMotion(mv);commitQ();draw();props()}
+  if(mv){toggleMotionLive(mv);commitQ();draw();props()}
   else refreshSelection();
   return;
  }
- if(mv&&!it){toggleMotion(mv);commitQ();return}
- if(it){sel={k:'i',id:it};selPart=null;const e2=S.i.find(i=>i.id==it);if(mv&&!e2.lk){toggleMotion(mv);commitQ();props()}else refreshSelection()}else if(wl){sel={k:'w',id:wl};selPart=null;refreshSelection()}else{sel=null;selPart=null;refreshSelection()}});
+ if(mv&&!it){toggleMotionLive(mv);commitQ();return}
+ if(it){sel={k:'i',id:it};selPart=null;const e2=S.i.find(i=>i.id==it);if(mv&&!e2.lk){toggleMotionLive(mv);commitQ();props()}else refreshSelection()}else if(wl){sel={k:'w',id:wl};selPart=null;refreshSelection()}else{sel=null;selPart=null;refreshSelection()}});
 /* ===== Control general ===== */
 function refresh(light,planTransform=false){modeUI();if(wallVis)wvBar();$('#ckMeasures').checked=S.showMeasures!==false;syncNuhioTitle();sbUpdate();if(!planTransform&&(mode=='3d'||!light))build3d();draw();props()}
 const editorView=$('#view');
@@ -10218,7 +10234,7 @@ function cfgUI(it){const c=it.cfg,A=(l,k,o)=>sel2(l,o,c[k],v=>c[k]=v),N=(l,k)=>r
 /* UI: distribución libre y esquinero riñón */
 /* Acabados por componente de electrodoméstico (cada aparato guarda su propio objeto mat; se guarda con el proyecto) */
 const COMP=[['carc','Carcasa exterior'],['puerta','Puerta'],['cristal','Cristal'],['tirador','Tirador'],['marco','Marco'],['panel','Panel de control'],['mandos','Botones y mandos']];
-function appUI(o){const AF=Object.keys(AFIN),m=o.mat=o.mat||{g:o.fin||'acero'};P.insertAdjacentHTML('beforeend','<h4>Acabados del electrodoméstico</h4>');
+function appUI(o){const AF=Object.keys(AFIN),m=normalizeApplianceMaterial(o);P.insertAdjacentHTML('beforeend','<h4>Acabados del electrodoméstico</h4>');
  sel2('Acabado general',AF,AFIN[m.g]?m.g:'acero',v=>{m.g=v;o.fin=v});
  COMP.forEach(([k,l])=>{const c=m[k],h=c&&c[0]=='#';sel2(l,['(por defecto)',...AF,'personalizado'],!c?'(por defecto)':h?'personalizado':c,v=>{if(v=='(por defecto)')delete m[k];else if(v=='personalizado')m[k]=h?c:'#808080';else m[k]=v});if(h)row('· color de '+l.toLowerCase()+' (RGB/HEX)',c,v=>m[k]=v,'color')})}
 function countertopUI(c){
@@ -10926,7 +10942,7 @@ function importScannedRoom(data,project,sources){
  });
  if(data.floorMaterial&&data.floorMaterial!=='observed'&&!surfaceOptions().includes(data.floorMaterial))
   throw Error('El material del suelo ya no está disponible.');
- S.w.push(...walls);S.o.push(...openings);S.i.push(...items);S.id=nextId;
+ S.w.push(...walls);S.o.push(...openings);S.i.push(...items.map(normalizeItemMaterials));S.id=nextId;
  roomsUpdate();
  const wallIds=new Set(walls.map(w=>w.id));
  const room=S.rooms.find(r=>r.walls.length===wallIds.size&&r.walls.every(id=>wallIds.has(id)));
@@ -11381,7 +11397,7 @@ function appendMotionButton(panel,it,motions,save,show3D=false){
    };
    button.onclick=()=>{
     if(show3D&&mode!=='3d')setMode('3d');
-    toggleMotion(m);controls.forEach(update=>update());save?.();
+    toggleMotionLive(m);controls.forEach(update=>update());save?.();
    };
    label();panel.append(button,' ');return label;
   });
@@ -11392,7 +11408,7 @@ function appendMotionButton(panel,it,motions,save,show3D=false){
  button.onclick=()=>{
   if(show3D&&mode!=='3d')setMode('3d');
   const open=motions.some(m=>!m.it.op?.[m.k]);
-  for(const m of motions){m.it.op=m.it.op||[];m.it.op[m.k]=open}
+  applyLiveMotion(()=>{for(const m of motions){m.it.op=m.it.op||[];m.it.op[m.k]=open}});
   button.textContent=motionButtonLabel(it,motions);
   save?.();
  };
