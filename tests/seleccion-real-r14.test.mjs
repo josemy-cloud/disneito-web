@@ -2,8 +2,8 @@
 // (cargado o recién colocado) ni abrir o cerrar puertas y cajones dejan la escena desactualizada (sin reconstrucciones
 // posteriores), que un cambio pendiente no se oculta, que las ediciones reales sí reconstruyen, que la imagen no cambia
 // y que en reposo no se dibuja.
-// Proyecto: por defecto, una vivienda mínima (cocina y salón) generada de forma determinista con el catálogo de NuHio y
-// cargada por openDraft(), como un archivo importado (migrate incluido). Pruebas ampliadas con los proyectos de
+// Proyecto: por defecto, la vivienda mínima de harness/vivienda-minima.mjs (determinista, catálogo de NuHio, abierta
+// con openDraft() como un archivo importado). Pruebas ampliadas con los proyectos de
 // referencia locales (técnico y representativo grandes v2, carpeta proyectos-referencia/, fuera del repositorio):
 //   NUHIO_REFERENCIAS=1 node --test tests/seleccion-real-r14.test.mjs   (si faltan los archivos, la prueba falla)
 // Ejecutar: node --test tests/seleccion-real-r14.test.mjs   (Chrome en CHROME_BIN)
@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium, abrirReal, entrarAlEditor, root } from './harness/real-harness.mjs';
+import { proyectoMinimo } from './harness/vivienda-minima.mjs';
 
 const AMPLIADAS = process.env.NUHIO_REFERENCIAS === '1';
 const referencia = n => readFileSync(`${root}/proyectos-referencia/${n}.proyecto.json`, 'utf8');
@@ -20,20 +21,6 @@ const opciones = { timeout: 240000 };
 let browser;
 test.before(async () => { browser = await chromium.launch({ executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); });
 test.after(async () => { await browser?.close(); });
-
-// Vivienda mínima determinista: cocina (muebles con puertas y electrodomésticos) y salón (muebles sin piezas móviles),
-// con pintura de paredes y techos de pintura. Las piezas se separan para que cada una se pueda pulsar.
-function proyectoMinimo() {
-  S = migrate({ w: [], o: [], i: [], cm: [], ms: [], rooms: [], rv: [], id: 1 }); S.nm = 'Prueba R1.4 · vivienda mínima'; S.pt = '#f1ede4';
-  room(0, 0, 500, 400); room(520, 0, 600, 450);
-  const poner = (n, x, y, r = 0) => { const e = LIB.find(x => x.n === n); if (!e) throw new Error('Falta en el catálogo: ' + n); S.i.push(Object.assign(JSON.parse(JSON.stringify(e)), { id: nid(), x, y, r, op: [] })); };
-  poner('Mueble bajo cocina 60', 80, 60); poner('Mueble bajo cocina 60', 160, 60); poner('Horno', 260, 60); poner('Lavavajillas', 340, 60);
-  poner('Frigorífico', 430, 60); poner('Armario 2 puertas', 110, 320, 180);
-  poner('Sofá 2 plazas', 700, 120); poner('Mesa de comedor', 920, 120); poner('Planta', 1060, 60); poner('Butaca', 640, 300);
-  poner('Puf redondo', 760, 300); poner('Mesa auxiliar', 860, 300); poner('Librería', 960, 280);
-  roomsUpdate(); for (const R of S.rooms) R.ceil = { ...(R.ceil || {}), on: true, h: 250, m: null };
-  openDraft(JSON.stringify(S));
-}
 
 async function editor(fuente) {
   const s = await abrirReal(browser);

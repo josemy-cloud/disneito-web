@@ -600,7 +600,9 @@ if(draftAccount)try{
 }catch{}
 function commit(change){
  roomsUpdate();commitQ();
- const transform=change==='plan-transform'&&!planGpuStage.hidden;
+ // En 2D, el plano GPU aplica el desplazamiento sin reconstruir. En la vista dual también se ve el 3D (sombras,
+ // contactos, piezas apoyadas), así que se reconstruye una vez al terminar el desplazamiento (R1.4).
+ const transform=change==='plan-transform'&&!planGpuStage.hidden&&!dualView;
  if(transform)planTransformsDirty=true;
  refresh(transform,transform);
 }
@@ -2081,7 +2083,7 @@ c2.onmousedown=e=>{const r=c2.getBoundingClientRect(),[wx,wy]=W2(e.clientX-r.lef
  if(hit&&hit.k=='i'&&!hit.o.lk)drag={mv:'i',e:hit.o,dx:wx-hit.o.x,dy:wy-hit.o.y,x0:hit.o.x,y0:hit.o.y};
  else if(hit&&hit.k=='w'){const w=hit.o,e1=Math.hypot(wx-w.x1,wy-w.y1)<20,e2=Math.hypot(wx-w.x2,wy-w.y2)<20;drag=e1||e2?{ep:1,px:e1?w.x1:w.x2,py:e1?w.y1:w.y2}:{mv:'w',e:w,sx:wx,sy:wy,o:[w.x1,w.y1,w.x2,w.y2]}}
  else if(hit&&hit.k=='o'){drag={op:S.o.find(o=>o.id==hit.id)}}
- refresh(true)};
+ refreshPlanSelection()};
 c2.onmousemove=e=>{const r=c2.getBoundingClientRect(),[wx,wy]=W2(e.clientX-r.left,e.clientY-r.top),x=sn(wx),y=sn(wy);
  mouse=[wx,wy];if(tool=='place'&&place){ghostCalc(wx,wy);draw()}if(cur){let a=x,b=y;if(e.shiftKey){Math.abs(x-cur.x1)>Math.abs(y-cur.y1)?b=cur.y1:a=cur.x1}cur.x2=a;cur.y2=b;cur.mx=a;draw()}
  if(!drag)return;if(drag.pan){ox=drag.ox+e.clientX-drag.sx;oy=drag.oy+e.clientY-drag.sy}
@@ -2120,7 +2122,7 @@ window.onmouseup=()=>{
   for(const {it} of d.items)if(it.rel&&!d.ids.has(it.rel.parentId))updateChildOffset(it);
   commit(!d.walls.length&&!d.loose.length?'plan-transform':undefined);hint();return;
  }
- if(d.rm&&Math.abs(d.cx-d.x)>20&&Math.abs(d.cy-d.y)>20){room(Math.min(d.x,d.cx),Math.min(d.y,d.cy),Math.abs(d.cx-d.x),Math.abs(d.cy-d.y));commit()}else if(d.moved&&d.mv=='i'&&!fits(d.e)){d.e.x=d.x0;d.e.y=d.y0;if(d.e.rel)updateChildOffset(d.e);syncSupportedChildren(d.e);refresh();hint('Movimiento cancelado: colisión física con pared u objeto')}else if(d.moved)commit(d.mv==='i'?'plan-transform':undefined);else refresh(true)};
+ if(d.rm&&Math.abs(d.cx-d.x)>20&&Math.abs(d.cy-d.y)>20){room(Math.min(d.x,d.cx),Math.min(d.y,d.cy),Math.abs(d.cx-d.x),Math.abs(d.cy-d.y));commit()}else if(d.moved&&d.mv=='i'&&!fits(d.e)){d.e.x=d.x0;d.e.y=d.y0;if(d.e.rel)updateChildOffset(d.e);syncSupportedChildren(d.e);refresh();hint('Movimiento cancelado: colisión física con pared u objeto')}else if(d.moved)commit(d.mv==='i'?'plan-transform':undefined);else refreshPlanSelection()};
 c2.onwheel=e=>{e.preventDefault();const r=c2.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,[wx,wy]=W2(mx,my);k=Math.max(.15,Math.min(4,k*(e.deltaY<0?1.1:.9)));ox=mx-wx*k;oy=my-wy*k;draw()};
 c2.ondblclick=()=>{cur=null;draw()};
 // A tap edits the active tool. A drag navigates unless it starts an explicit edit.
@@ -2783,10 +2785,13 @@ function applyViewportLook(){
  rim.intensity=realistic?0:materials?0:.12;
  invalidateScene();
 }
+// Aplica el aspecto de la calidad elegida (renderizador y luces) y reconstruye solo si la escena ya no corresponde
+// a lo que se dibuja (R1.4): la calidad forma parte de scene3dState(), así que cambiar de calidad reconstruye una vez
+// y pulsar la que ya está activa, o volver a 3D sin cambios, no reconstruye.
 function setQ(){
  if(!r3)return;
  applyViewportLook();
- resize();build3d();
+ resize();if(!scene3dCurrent())build3d();
 }
 function previewPixelRatio(w,h){
   if($('#sq').value==='f')return 1;
@@ -6999,6 +7004,9 @@ function updateSelectionOverlays(){
 }
 // Refresca la interfaz tras un cambio de selección. Sin reconstruir si la escena está al día; con piezas
 // seleccionadas (selPart, resaltadas dentro de la geometría) o con la escena desactualizada, hace refresh().
+// Clic en el plano 2D que solo selecciona o prepara un arrastre. En 2D se mantiene refresh(true), que no reconstruye;
+// en la vista dual (mode '3d') se usa refreshSelection(), que solo reconstruye si la escena está desactualizada.
+function refreshPlanSelection(){if(mode==='3d')refreshSelection();else refresh(true)}
 function refreshSelection(){
  if(selPart||!scene3dCurrent())return refresh();
  modeUI();if(wallVis)wvBar();$('#ckMeasures').checked=S.showMeasures!==false;syncNuhioTitle();sbUpdate();updateSelectionOverlays();draw();props();
@@ -10564,7 +10572,7 @@ async function openInteriorPilot(){
  if(curProj!==id||!r3)return;
  setInteriorDay(false);
  if(!showCeil){showCeil=true;$('#ckc').checked=true;}
- $('#sq').value='q';setMode('3d');setQ();interiorCamera();
+ $('#sq').value='q';setQ();setMode('3d');interiorCamera();
 }
 async function projLib(){
  let box=document.getElementById('pryBox');if(box){box.remove();return}
@@ -10972,7 +10980,7 @@ $('#bScanRoom').onclick=async()=>{
   openRoomScanner({catalog,allowAi,materials:surfaceMaterials().map(d=>['pbr:'+d[0],d[1],d[4]]),onImport:data=>importScannedRoom(data,project,sources)});
  }catch(error){alert('No se pudo abrir Escanear habitación. '+(error.message||error))}
 };
-$('#mv2').onclick=()=>setMode('2d');$('#mvDual').onclick=()=>setMode(dualView?'2d':'dual');[['mvf','f'],['mvm','m'],['mvq','q']].forEach(([id,v])=>$('#'+id).onclick=()=>{$('#sq').value=v;setMode('3d');setQ();modeUI()});
+$('#mv2').onclick=()=>setMode('2d');$('#mvDual').onclick=()=>setMode(dualView?'2d':'dual');[['mvf','f'],['mvm','m'],['mvq','q']].forEach(([id,v])=>$('#'+id).onclick=()=>{$('#sq').value=v;setQ();setMode('3d');modeUI()});
 $('#ckc').onchange=()=>{showCeil=$('#ckc').checked;build3d()};$('#ckMeasures').onchange=()=>{S.showMeasures=$('#ckMeasures').checked;commit()};
 const NMK={puerta:'Puerta',cajon:'Cajón',hueco:'Zona / hueco',estante:'Estante',app:'Hueco electrodoméstico',barra:'Barra de colgar',separador:'Separador',encimera:'Encimera',espejo:'Espejo',lavabo:'Lavabo'};let elSel=0;
 function libWarn(it,o){const c=it.cfg,iw=kitchenInnerWidth(it),Hi=ihl(it);libMig(c,iw,Hi);const E=c.el,bad=libBad(c,iw,Hi);E.forEach((e,i)=>{const nm=NMK[e.k]+' '+(i+1);if(bad.has(i))o.push(nm+': sale del interior ('+iw+'×'+Hi+' cm) o se solapa con otro: NO se dibuja');
