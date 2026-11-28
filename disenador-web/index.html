@@ -8238,6 +8238,9 @@ mobileBar.setAttribute('aria-label','Herramientas del editor');
 mobileContext.innerHTML='<h2 class="mobile-sheet-title">Herramientas del plano</h2>';
 mobileViews.innerHTML='<h2 class="mobile-sheet-title">Vista del proyecto</h2>';
 mobileCamera.id='mobileCamera';mobileContext.append(mobileCamera);
+// Elementos de la interfaz que el diseño compacto traslada a los paneles móviles. Se guardan las referencias
+// originales: mientras están dentro de un panel retirado del documento, $('#…') no los encuentra.
+const compactMovedNodes={tools:$('#tools'),lightsDock:$('#lightsDock'),cameraView:$('#v3')};
 mobileViewButton.type=mobileBack.type=mobileContextButton.type=mobileFit.type='button';
 mobileBack.hidden=true;mobileBack.textContent='← Volver al plano';
 mobileBack.onclick=()=>{setMobilePanel(null);mobileViewButton.focus({preventScroll:true})};
@@ -8329,7 +8332,7 @@ function arrangeMobileTop(){
   dualSplitter.setAttribute('aria-valuenow',String(Math.round(dualRatio*100)));
   for(const {button,label,original} of imageActions)button.textContent=desktop?label:original;
   if(!desktop){
-    $('#lib').before($('#tools'),nuhioToolRow);
+    $('#lib').before(compactMovedNodes.tools,nuhioToolRow);
     imageMenu.append(...exportButtons);
     nuhioExport.open=false;
     nuhioOptions.open=false;
@@ -8343,24 +8346,27 @@ function arrangeMobileTop(){
      $('#nuhioOptionsActions').append(...desktopOptions);
      $('#nuhioExportActions').append(...exportButtons);
     mobileViews.append(mobileDock[3]);
-    mobileContext.insertBefore($('#tools'),mobileCamera);
+    mobileContext.insertBefore(compactMovedNodes.tools,mobileCamera);
     mobileWorkspace.append(mobileActions,mobileContext,mobileViews,mobileShade,mobileBar);
     for(const node of topNodes)if(!mobileDock.includes(node)&&!desktopActions.includes(node)&&node!==$('#bMo')&&!desktopOptions.includes(node)&&node!==imageMenu)mobileActions.append(node);
-    mobileCamera.append($('#lightsDock'),$('#bReal'),$('#bFotoIA'),$('#v3'));
+    mobileCamera.append(compactMovedNodes.lightsDock,$('#bReal'),$('#bFotoIA'),compactMovedNodes.cameraView);
     updateMobileView();setMobilePanel(null);
   }else{
-    mobileActions.remove();mobileContext.remove();mobileViews.remove();mobileShade.remove();mobileBar.remove();mobileViewButton.remove();mobileBack.remove();
-    mobileTop.append(...topNodes);$('#bMo').hidden=false;sbUpdate();
+    // Primero se devuelven los elementos a su sitio y después se retiran los paneles móviles: si se retiraran antes,
+    // los elementos que contienen saldrían del documento con ellos.
+    mobileTop.append(...topNodes);$('#bMo').hidden=false;
+    $('#cameraDock').append(compactMovedNodes.cameraView);
+    $('#fitProject').before(compactMovedNodes.lightsDock);
     if(desktop){
-      $('#cameraDock').append($('#v3'));
-      $('#fitProject').before($('#lightsDock'));
       nuhioDock.append(mobileDock[3]);
-      editorView.append($('#tools'));
+      editorView.append(compactMovedNodes.tools);
       mobileTop.append(nuhioToolRow);
       nuhioToolActions.append(...desktopActions);
       $('#nuhioOptionsActions').append(...desktopOptions);
       $('#nuhioExportActions').append(...imageActions.map(({button})=>button));
     }
+    mobileActions.remove();mobileContext.remove();mobileViews.remove();mobileShade.remove();mobileBar.remove();mobileViewButton.remove();mobileBack.remove();
+    sbUpdate();
   }
 }
 function setMobilePanel(panelId){
