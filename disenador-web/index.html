@@ -4703,7 +4703,7 @@ $('#bS').onclick=()=>{try{localStorage.setItem('p:'+S.nm,JSON.stringify(S));aler
 $('#bO').onclick=()=>{const n=Object.keys(localStorage).filter(k=>k.startsWith('p:')).map(k=>k.slice(2));if(!n.length)return alert('No hay proyectos guardados.');const v=prompt('Proyectos guardados:\n'+n.join('\n')+'\n\nEscribe el nombre:',n[0]);if(v&&localStorage.getItem('p:'+v)){S=migrate(JSON.parse(localStorage.getItem('p:'+v)));sel=null;commit()}};
 const dl=(u,n)=>{const a=document.createElement('a');a.href=u;a.download=n;a.click()};
 $('#bE').onclick=()=>dl(URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'})),S.nm+'.json');
-$('#bI').onclick=()=>$('#fi').click();$('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{S=migrate(JSON.parse(t));sel=null;commit();libUI()})};
+$('#bI').onclick=()=>$('#fi').click();$('#fi').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{S=migrate(JSON.parse(readProjectImport(t).data));sel=null;commit();libUI()}).catch(error=>alert('No se pudo importar el proyecto: '+(error?.message||error)))};
 $('#bP2').onclick=()=>{const w=mode;draw();c2.toBlob(b=>dl(URL.createObjectURL(b),S.nm+'-plano.png'))};
 $('#bP3').onclick=()=>{if(mode!='3d')setMode('3d');r3.setPixelRatio(3);r3.render(sc,cam);r3.domElement.toBlob(b=>{dl(URL.createObjectURL(b),S.nm+'-3d-HD.png');setQ()})};
 
@@ -6005,7 +6005,7 @@ function patUI(o,simple){const nm=id=>(pbrDef(id)||[])[1];if(simple){sel2('Patr�
  if(o.pat=='espiga'||o.pat=='punta hungría'){const a=Math.max(o.tw||60,o.th||60)+(o.j||.3),b=Math.min(o.tw||60,o.th||60)+(o.j||.3);if(o.pat=='espiga'&&Math.abs(a/b-Math.round(a/b))>.02)P.insertAdjacentHTML('beforeend','<small style="color:#f90">⚠ La espiga exige largo = nº entero × ancho (con junta); se redondea a '+Math.round(a/b)+'.</small>')}}
 function rvUI(e){S.rv=S.rv||[];const Z=S.rv.filter(z=>z.w==e.id),L=Math.round(len(e));P.insertAdjacentHTML('beforeend','<h4>Revestimientos por zonas ('+Z.length+')</h4>');
  Z.forEach((z,i)=>{P.insertAdjacentHTML('beforeend','<b>Zona '+(i+1)+'</b>');sel2('Cara',['frontal','trasera'],z.side<0?'trasera':'frontal',v=>z.side=v=='trasera'?-1:1);row('Desde (cm del inicio)',z.x0,v=>z.x0=v);row('Hasta (cm)',z.x1,v=>z.x1=v);row('Altura inferior (cm)',z.y0,v=>z.y0=v);row('Altura superior (cm)',z.y1,v=>z.y1=v);
-  if(Math.min(z.x0,z.x1)<0||Math.max(z.x0,z.x1)>L||Math.min(z.y0,z.y1)<0||Math.max(z.y0,z.y1)>e.h)P.insertAdjacentHTML('beforeend','<small style="color:#f55">⚠ La zona sale de la pared ('+L+'×'+e.h+' cm): se recorta al dibujar.</small>');patUI(z);btn('✕ Eliminar zona '+(i+1),()=>S.rv=S.rv.filter(q=>q!=z))});
+  if(Math.min(z.x0,z.x1)<0||Math.max(z.x0,z.x1)>L||Math.min(z.y0,z.y1)<0||Math.max(z.y0,z.y1)>e.h)P.insertAdjacentHTML('beforeend','<small style="color:#f55">⚠ La zona sale de la pared ('+htmlText(L)+'×'+htmlText(e.h)+' cm): se recorta al dibujar.</small>');patUI(z);btn('✕ Eliminar zona '+(i+1),()=>S.rv=S.rv.filter(q=>q!=z))});
  btn('+ Zona de revestimiento',()=>S.rv.push({w:e.id,side:1,x0:0,x1:L,y0:0,y1:e.h,pat:'recta',tw:30,th:60,j:.3,jc:'#cccccc',base:'#e9e6df',fin:'brillante'}))}
 /* ===== Mis proyectos: guardado automático, versiones y exportación. Almacén en Supabase con recuperación de proyectos locales ===== */
 const PDBo=()=>new Promise((ok,ko)=>{const r=indexedDB.open('proyectos',1);r.onupgradeneeded=()=>r.result.createObjectStore('p',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
@@ -6041,13 +6041,38 @@ function setCloudSaveState(state,detail=''){
 async function psave(why){if(!curProj)return;setCloudSaveState('saving');try{const r=await PST().get(curProj);if(!r)throw new Error('No se encuentra el proyecto activo.');const now=Date.now(),d=JSON.stringify(S);r.data=d;r.updated=now;pushVer(r,d,why||'auto',now);await PST().put(r);setCloudSaveState(SES?'synced':'local',SES?'El servidor de Supabase ha confirmado el guardado.':'Guardado en este navegador; inicia sesión para sincronizarlo.');const b=document.getElementById('bPry');if(b)b.textContent='☁ Mi espacio'}catch(e){setCloudSaveState(navigator.onLine?'error':'offline',e.message||'No se pudo guardar');console.error('Error guardando proyecto:',e)}}
 const psaveSoon=()=>{clearTimeout(psT);if(!curProj){setCloudSaveState('local','Cambios guardados automáticamente en este navegador; crea un proyecto para sincronizarlo.');return}setCloudSaveState('pending','Hay cambios pendientes de sincronización.');psT=setTimeout(()=>psave('auto'),1500)};
 const dlj=(n,t)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=n;a.click()};
+function readProjectImport(text){
+ const file=JSON.parse(text);
+ const wrapped=file?.format==='proyecto-v1';
+ const project=wrapped&&typeof file.data==='string'?JSON.parse(file.data):wrapped?file.data:file;
+ const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+ if(!isRecord(project)||!['w','o','i'].some(key=>Array.isArray(project[key]))||
+    ['w','o','i','ms','rooms','rv'].some(key=>project[key]!=null&&
+      (!Array.isArray(project[key])||!project[key].every(isRecord)))||
+    /* cm: imágenes propias, guardadas como texto (data URL). */
+    project.cm!=null&&(!Array.isArray(project.cm)||!project.cm.every(src=>typeof src==='string'))){
+  throw new Error('Archivo de proyecto no válido.');
+ }
+ /* Medidas de paredes y zonas de revestimiento: números finitos o cadenas numéricas, que se normalizan. */
+ const numericFields={w:['x1','y1','x2','y2','t','h'],rv:['x0','x1','y0','y1']};
+ for(const [key,fields] of Object.entries(numericFields))for(const item of project[key]||[])for(const field of fields){
+  const raw=item[field];if(raw==null)continue;
+  const number=typeof raw==='number'?raw:typeof raw==='string'&&raw.trim()!==''?Number(raw):NaN;
+  if(!Number.isFinite(number))throw new Error('Archivo de proyecto no válido.');
+  item[field]=number;
+ }
+ const name=typeof file.name==='string'&&wrapped?file.name.trim():'';
+ const title=typeof project.nm==='string'?project.nm.trim():'';
+ project.nm=title&&title!=='undefined'?title:name||'Proyecto importado';
+ return {name:name||project.nm,data:JSON.stringify(project)};
+}
 async function newProj(name,data){const id='p'+Date.now(),now=Date.now();await PST().put({id,name,created:now,updated:now,data,versions:[{t:now,data,why:'creación'}]});setCloudSaveState(SES?'synced':'local',SES?'El servidor ha confirmado la creación del proyecto.':'Proyecto guardado en este navegador.');return id}
 async function openProj(id){const r=await PST().get(id);if(!r)return;curProj=id;try{localStorage.setItem('curProj',id)}catch(e){}H=[r.data];F=[];loadS(r.data);const b=document.getElementById('bPry');if(b)b.textContent='📁 '+r.name}
 async function projLib(){let box=document.getElementById('pryBox');if(box){box.remove();return}box=document.createElement('div');box.id='pryBox';box.style.cssText='position:fixed;inset:60px 20px 20px 20px;z-index:50;background:#1a1d24;border:1px solid #556;border-radius:8px;padding:12px;overflow:auto;color:#eee;font:13px Arial';document.body.append(box);
  const btn2=(l,fn)=>{const e=document.createElement('button');e.textContent=l;e.style.margin='2px 3px';e.onclick=async()=>{try{await fn()}catch(x){alert('Error: '+(x&&x.message||x))}};return e},draw=async()=>{const L=await PST().list();box.innerHTML='<b>☁ Mi espacio</b> <small>Tus diseños guardados</small> <button id=pyx style="float:right">✕</button><br>';box.querySelector('#pyx').onclick=()=>box.remove();/* La gestión de la cuenta está en el apartado independiente «Mi cuenta». */
   box.append(btn2('+ Guardar el diseño actual como proyecto nuevo',async()=>{const n=prompt('Nombre del proyecto:','Mi proyecto');if(!n)return;curProj=await newProj(n,JSON.stringify(S));try{localStorage.setItem('curProj',curProj)}catch(e){}draw()}));
   if(curProj)box.append(btn2('💾 Guardar versión ahora',async()=>{await psave('manual');draw()}));
-  const fi=document.createElement('input');fi.type='file';fi.accept='.json';fi.style.display='none';fi.onchange=async()=>{const j=JSON.parse(await fi.files[0].text());if(j.format!='proyecto-v1'||!j.data)throw new Error('archivo no válido');await newProj((j.name||'Importado')+' (importado)',j.data);draw()};box.append(btn2('⬆ Importar proyecto…',()=>fi.click()),fi);
+  const fi=document.createElement('input');fi.type='file';fi.accept='.json';fi.style.display='none';fi.onchange=async()=>{try{const text=await fi.files[0].text(),j=JSON.parse(text);if(j.format!='proyecto-v1'||!j.data)throw new Error('archivo no válido');await newProj((j.name||'Importado')+' (importado)',readProjectImport(text).data);draw()}catch(error){alert('No se pudo importar el proyecto: '+(error?.message||error))}};box.append(btn2('⬆ Importar proyecto…',()=>fi.click()),fi);
   const t=document.createElement('div');t.style.marginTop='10px';L.forEach(p=>{const row=document.createElement('div');row.style.cssText='padding:6px;border-bottom:1px solid #333;'+(p.id==curProj?'background:#22304a':'');row.append(document.createTextNode(p.name+' · '+new Date(p.updated).toLocaleString()+' · '+p.nv+' versiones '));
    row.append(btn2('Abrir',async()=>{await openProj(p.id);draw()}),btn2('Renombrar',async()=>{const n=prompt('Nuevo nombre:',p.name);if(!n)return;const r=await PST().get(p.id);r.name=n;await PST().put(r);draw()}),btn2('Duplicar',async()=>{const r=await PST().get(p.id);await newProj(r.name+' (copia)',r.data);draw()}),
    btn2('Exportar',async()=>{const r=await PST().get(p.id);dlj(r.name.replace(/[^\w-]+/g,'_')+'.proyecto.json',JSON.stringify({format:'proyecto-v1',name:r.name,data:r.data}))}),
