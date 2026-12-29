@@ -53,8 +53,9 @@ test('argumentos y clave: solo UID y SHA-256 válidos; la clave debe ser service
   assert.equal(ref, 'aqfqwvzbsbjrixzgxtro'); assert.equal(url, URL_SB);
   assert.equal(validarClave(SERVICE_KEY, ref), 'service_role');
   const anon = /SBK='([^']+)'/.exec(readFileSync(join(root, 'disenador-web', 'auth.js'), 'utf8'))[1];
-  assert.throws(() => validarClave(anon, ref), /no es service_role/);
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  assert.throws(() => validarClave(anon, ref), /no tiene formato|no es service_role/, 'la clave pública de la aplicación se rechaza');
+  assert.throws(() => validarClave(`${b64({ alg: 'HS256' })}.${b64({ role: 'anon', ref })}.x`, ref), /no es service_role/);
   assert.throws(() => validarClave(`${b64({ alg: 'HS256' })}.${b64({ role: 'service_role', ref: 'otro' })}.x`, ref), /otro proyecto/);
   assert.throws(() => validarClave('', ref), /Falta la variable/);
 });

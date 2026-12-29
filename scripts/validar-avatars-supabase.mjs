@@ -22,7 +22,7 @@ if (cuentas[0].email === cuentas[1].email) { console.error('A y B deben ser cuen
 const resultados = [];
 const comprobar = (nombre, ok, detalle = '') => { resultados.push({ nombre, ok }); console.log(`${ok ? 'OK   ' : 'FALLO'} ${nombre}${detalle ? ' — ' + detalle : ''}`); };
 const aviso = (nombre, detalle) => console.log(`AVISO ${nombre} — ${detalle}`);
-const h = (token, extra = {}) => ({ apikey: ANON, Authorization: 'Bearer ' + (token || ANON), ...extra });
+const h = (token, extra = {}) => ({ apikey: ANON, ...(token || !ANON.startsWith('sb_') ? { Authorization: 'Bearer ' + (token || ANON) } : {}), ...extra });
 const obj = (modo, ruta) => `${URL_SB}/storage/v1/object/${modo ? modo + '/' : ''}avatars/${ruta.split('/').map(encodeURIComponent).join('/')}`;
 async function sesion({ email, password }) {
   const r = await fetch(`${URL_SB}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });

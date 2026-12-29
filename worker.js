@@ -1,6 +1,6 @@
 
 const SUPABASE_URL = "https://aqfqwvzbsbjrixzgxtro.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFxZnF3dnpic2Jqcml4emd4dHJvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1NTA5MjMsImV4cCI6MjEwOTEyNjkyM30.VWRIowVOECv7ycW3Nnpz-EQNJx2izM7yx7xOxkNWVZo";
+const SUPABASE_ANON_KEY = "sb_publishable_yzf9UdgTqtf9mUJbW_8c1w_gwRjdEPm";
 const FOTO_IA_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
 
 const SESSION_COOKIE = "__Host-disenito-session";
